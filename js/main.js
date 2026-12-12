@@ -12,27 +12,20 @@
   function navh() { if (topoEl) d.documentElement.style.setProperty('--navh', topoEl.offsetHeight + 'px'); }
   navh(); addEventListener('resize', navh);
   var palco = d.getElementById('bcPalco'), regua = d.getElementById('bcRegua');
-  var mqRet = matchMedia('(max-width:1100px) and (orientation:portrait),(max-width:600px)');
-  // só o lado esquerdo; o direito é o espelho (x -> 1 - x, giro invertido)
-  var LAY = {
-    col: [{ x: .085, y: .37, r: -8, k: 1 }, { x: .215, y: .245, r: 6, k: .8 }, { x: .085, y: .77, r: 7, k: .9 }, { x: .225, y: .7, r: -6, k: 1.04 }],
-    ret: [{ x: .17, y: .235, r: -8, k: 1 }, { x: .41, y: .165, r: 6, k: .86 }, { x: .17, y: .81, r: 7, k: .96 }, { x: .41, y: .87, r: -6, k: .9 }]
-  };
-  var modo = null, slots = [], uso = {}, fila = [], vez = -1;
+  // grade simétrica: cada adesivo tem a sua célula, espelhada do outro lado do eixo; nunca encostam
+  var modo = null, slots = [], uso = {}, fila = [], vez = -1, chave = '';
   function sorteia() {
     if (!fila.length) { fila = AD.map(function (a, i) { return i; }).sort(function () { return Math.random() - .5; }); }
     for (var t = 0; t < fila.length; t++) { var i = fila[t]; if (!uso[i]) { fila.splice(t, 1); uso[i] = 1; return i; } }
     return fila.shift();
   }
-  function cola(sl, lado) {
-    var i = sorteia(), a = AD[i], el = d.createElement('div'), esq = lado < 0;
+  function cola(c) {
+    var i = sorteia(), a = AD[i], el = d.createElement('div');
     el.className = 'ad'; el.dataset.i = i;
-    el.style.left = (esq ? sl.x : 1 - sl.x) * 100 + '%'; el.style.top = sl.y * 100 + '%';
-    el.style.setProperty('--r', (esq ? sl.r : -sl.r) + 'deg');
-    el.style.setProperty('--d', (esq ? -9 : 9) + 'deg');
-    el.style.setProperty('--k', sl.k); el.style.setProperty('--f', Math.min(1, a.r));
-    var pasta = modo === 'ret' ? 'ad-s' : 'ad';
-    el.innerHTML = '<img src="img/' + pasta + '/' + a.n + '.webp" alt="" decoding="async" draggable="false">';
+    el.style.left = c.x + 'px'; el.style.top = c.y + 'px';
+    el.style.width = Math.round(c.s * Math.min(1, a.r)) + 'px';
+    el.style.setProperty('--r', c.r + 'deg'); el.style.setProperty('--d', (c.r < 0 ? -8 : 8) + 'deg');
+    el.innerHTML = '<img src="img/' + (c.s > 190 ? 'ad' : 'ad-s') + '/' + a.n + '.webp" alt="" decoding="async" draggable="false">';
     palco.appendChild(el);
     var img = el.firstChild, ok = function () { requestAnimationFrame(function () { requestAnimationFrame(function () { el.classList.add('on'); }); }); };
     if (img.complete) ok(); else { img.onload = ok; img.onerror = ok; }
@@ -41,7 +34,45 @@
   function descola(el) {
     if (!el) return;
     delete uso[el.dataset.i]; el.classList.remove('on'); el.classList.add('sai');
-    setTimeout(function () { el.remove(); }, 480);
+    setTimeout(function () { el.remove(); }, 460);
+  }
+  // melhor grade (colunas x linhas) para uma região: maior adesivo possível, com 3 a 6 peças
+  function melhorBC(w, h, opcoes, cap) {
+    var b = null;
+    opcoes.forEach(function (o) {
+      var cw = w / o[0], ch = h / o[1], s = Math.min(Math.min(cw, ch) * .84, cap), n = o[0] * o[1], nota = s * Math.pow(n, .8);
+      if (s > 56 && (!b || nota > b.nota)) b = { c: o[0], l: o[1], cw: cw, ch: ch, s: s, nota: nota };
+    });
+    return b;
+  }
+  function gradeHero() {
+    var W = hero.offsetWidth, H = hero.offsetHeight, top = (topoEl ? topoEl.offsetHeight : 64) + 10, bas = H - 36;
+    var T = null;
+    hero.querySelectorAll('.bc-txt>*').forEach(function (e) {
+      var r = e.getBoundingClientRect(), h = hero.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      var o = { l: r.left - h.left, r: r.right - h.left, t: r.top - h.top, b: r.bottom - h.top };
+      T = T ? { l: Math.min(T.l, o.l), r: Math.max(T.r, o.r), t: Math.min(T.t, o.t), b: Math.max(T.b, o.b) } : o;
+    });
+    var meio = Math.max(W / 2 - T.l, T.r - W / 2) + 26, lado = W / 2 - meio - 14, pares = [];
+    var g = lado > 105 && lado > W * .12 ? melhorBC(lado, bas - top, [[1, 2], [1, 3], [2, 2]], Math.min(240, H * .3)) : null;
+    if (g) {                       // dos dois lados do nome
+      for (var l = 0; l < g.l; l++) for (var c = 0; c < g.c; c++) {
+        var x = 14 + g.cw * (c + .5), y = top + g.ch * (l + .5), r = ((l + c) % 2 ? 5 : -5);
+        pares.push([{ x: x, y: y, r: r, s: g.s }, { x: W - x, y: y, r: -r, s: g.s }]);
+      }
+    } else {                       // faixas em cima e embaixo do nome
+      var F = [[top, T.t - 12], [T.b + 12, bas]], hf = Math.min(F[0][1] - F[0][0], F[1][1] - F[1][0]);
+      var gg = melhorBC(W - 24, hf, [[2, 1], [4, 1]], 170);
+      if (gg) F.forEach(function (f, k) {
+        var y0 = f[0] + (f[1] - f[0] - hf) / 2;
+        for (var l = 0; l < gg.l; l++) for (var c = 0; c < gg.c / 2; c++) {
+          var x = 12 + gg.cw * (c + .5), y = y0 + gg.ch * (l + .5), r = ((l + c + k) % 2 ? 5 : -5);
+          pares.push([{ x: x, y: y, r: r, s: gg.s }, { x: W - x, y: y, r: -r, s: gg.s }]);
+        }
+      });
+    }
+    return pares;
   }
   function desenhaRegua() {
     var W = hero.offsetWidth, H = hero.offsetHeight, q = parseFloat(getComputedStyle(hero).getPropertyValue('--q')) || 32;
@@ -66,21 +97,23 @@
     regua.setAttribute('viewBox', '0 0 ' + W + ' ' + H); regua.innerHTML = s;
   }
   function montar() {
-    var m = mqRet.matches ? 'ret' : 'col';
-    if (m === modo) return; modo = m;
+    var pares = gradeHero(), k = pares.map(function (p) { return Math.round(p[0].x) + ',' + Math.round(p[0].y) + ',' + Math.round(p[0].s); }).join('|');
+    if (k === chave) return; chave = k;
     palco.innerHTML = ''; uso = {}; slots = [];
-    LAY[m].forEach(function (sl, j) {
-      slots.push({ sl: sl, e: null, dd: null });
-      setTimeout(function () { var p = slots[j]; if (!p || p.sl !== sl) return; p.e = cola(sl, -1); p.dd = cola(sl, 1); }, reduz ? 0 : 180 + j * 190);
+    pares.forEach(function (p, j) {
+      var sl = { p: p, e: null, dd: null }; slots.push(sl);
+      setTimeout(function () { if (slots[j] !== sl) return; sl.e = cola(p[0]); sl.dd = cola(p[1]); }, reduz ? 0 : 160 + j * 170);
     });
   }
-  montar(); desenhaRegua();
-  var rz; addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(function () { montar(); desenhaRegua(); }, 120); });
+  function inicia() { montar(); desenhaRegua(); }
+  if (d.fonts && d.fonts.ready) d.fonts.ready.then(inicia); else inicia();
+  var rz; addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(inicia, 150); });
   function troca() {
     if (!slots.length) return;
     var j; do { j = Math.floor(Math.random() * slots.length); } while (j === vez && slots.length > 1); vez = j;
-    var p = slots[j]; descola(p.e); descola(p.dd);
-    setTimeout(function () { if (slots[j] !== p) return; p.e = cola(p.sl, -1); p.dd = cola(p.sl, 1); }, 380);
+    var p = slots[j]; descola(p.e); descola(p.dd); p.e = p.dd = null;
+    // o novo par só entra depois que o antigo saiu de vez: nunca ficam dois adesivos na mesma célula
+    setTimeout(function () { if (slots[j] !== p) return; p.e = cola(p.p[0]); p.dd = cola(p.p[1]); }, 520);
   }
   var vis = true;
   new IntersectionObserver(function (e) { vis = e[0].isIntersecting; hero.classList.toggle('parado', !vis); }).observe(hero);

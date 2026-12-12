@@ -349,7 +349,7 @@ h2{font-weight:700;letter-spacing:-.01em;text-transform:uppercase;text-wrap:bala
 .bc-regua .diag{stroke:rgba(236,244,236,.11);shape-rendering:geometricPrecision}
 .bc-regua text{fill:rgba(236,244,236,.42);font:600 10px "ChakraM","Chakra",sans-serif;letter-spacing:.04em}
 .hero.bc>.bc-palco{position:absolute;inset:0;z-index:2;pointer-events:none}
-.ad{position:absolute;width:calc(var(--s)*var(--k)*var(--f));transform:translate(-50%,-50%) rotate(var(--r)) scale(1.16) translateY(-4%);opacity:0;
+.ad{position:absolute;transform:translate(-50%,-50%) rotate(var(--r)) scale(1.08) translateY(-4%);opacity:0;
   transition:transform .5s cubic-bezier(.3,1.45,.5,1),opacity .16s linear;will-change:transform,opacity}
 .ad.on{transform:translate(-50%,-50%) rotate(var(--r)) scale(1);opacity:1}
 .ad.sai{transform:translate(-50%,-50%) rotate(calc(var(--r) + var(--d))) scale(1.07) translateY(-9%);opacity:0;
